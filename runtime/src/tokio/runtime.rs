@@ -633,7 +633,7 @@ impl crate::Strategizer for Context {
         let mut builder =
             ThreadPoolBuilder::new(parallelism).stack_size(self.executor.thread_stack_size);
         if let Some(hook) = self.executor.thread_start_hook.clone() {
-            builder = builder.start_handler(move |_| guard::run(|| hook()));
+            builder = builder.start_handler(move |_| hook());
         }
         self.executor
             .rayon
