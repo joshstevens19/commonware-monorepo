@@ -1,6 +1,6 @@
 //! Helpers for resolving the configured thread stack size.
 
-use std::{env, sync::OnceLock, thread};
+use std::{env, mem::ManuallyDrop, sync::OnceLock, thread};
 
 /// Cached configured thread stack size.
 static SYSTEM_THREAD_STACK_SIZE: OnceLock<usize> = OnceLock::new();
@@ -95,14 +95,17 @@ fn system_thread_stack_size_impl() -> Option<usize> {
     Some(limit)
 }
 
-/// Spawns a thread with an explicit stack size.
+/// Start a dedicated task under the caller's abort guard.
 pub(crate) fn spawn<F, T>(stack_size: usize, f: F) -> thread::JoinHandle<T>
 where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
 {
+    // On failure std drops the closure before returning the error. Only
+    // the new thread may destroy the task or release its admission.
+    let task = ManuallyDrop::new(f);
     thread::Builder::new()
         .stack_size(stack_size)
-        .spawn(f)
+        .spawn(move || ManuallyDrop::into_inner(task)())
         .expect("failed to spawn thread")
 }
